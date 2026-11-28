@@ -1,0 +1,178 @@
+# STRUCTSQL GRAMMAR - LL(1) j'ai appliqué la meme methode du cours a 100%
+
+#1) LES REGLES DE PRODUCTIONS
+# Axiome:
+# Program
+
+# 1. Program
+# Program -> PROGRAMME IDENTIFIER SEMICOLON Declarations Instructions FIN
+
+# 2. Declarations
+# Declarations -> CreateStatement Declarations | epsilon
+
+# 3. Instructions
+# Instructions -> InsertStatement Instructions | SelectStatement Instructions | epsilon
+
+# 4. Create Statement
+# CreateStatement -> CREATE TABLE IDENTIFIER LEFT_PARENTEZ AttributeList RIGHT_PARENTEZ SEMICOLON
+
+# 5. Attribute List
+# AttributeList -> Attribute Attributesuite
+# Attributesuite -> COMMA Attribute Attributesuite | epsilon
+# Attribute -> IDENTIFIER Type
+
+# 6. Types
+# Type -> TYPE_INTEGER | TYPE_REAL | TYPE_STRING Sizebetweenbracket
+# Sizebetweenbracket -> LEFT_BRACKET INTEGER_NUMBER RIGHT_BRACKET | epsilon
+
+# 7. Insert Statement
+# InsertStatement -> INSERT INTO IDENTIFIER VALUES LEFT_PARENTEZ ValueList RIGHT_PARENTEZ SEMICOLON
+# ValueList -> Value Valuesuite
+# Valuesuite -> COMMA Value Valuesuite | epsilon
+# Value -> INTEGER_NUMBER | REAL_NUMBER | STRING_LITERAL
+
+# 8. Select Statement
+# SelectStatement -> SELECT SelectList FROM IDENTIFIER WhereWord SEMICOLON
+# SelectList -> NEDJMA | IDENTIFIER Idsuite
+# Idsuite -> COMMA IDENTIFIER Idsuite | epsilon
+
+# 9. Where Option
+# WhereWord -> WHERE Condition | epsilon
+# Condition -> IDENTIFIER Comparison Value
+# Comparison -> EQUALS | DIFFERENT | LESS_THAN | GREATER_THAN | LESS_THAN_EQUAL | GREATER_THAN_EQUAL
+
+# LES REGLES DE PRODUCTION DONE
+
+# 2) NOW DEBUT AND SUIVANT ***********
+
+# 2.1. DEBUT
+# DEBUT(Program) = { PROGRAMME }
+# DEBUT(Declarations) = { CREATE, epsilon }
+# DEBUT(Instructions) = { INSERT, SELECT, epsilon }
+# DEBUT(CreateStatement) = { CREATE }
+# DEBUT(AttributeList) = { IDENTIFIER }
+# DEBUT(Attributesuite) = { COMMA, epsilon }
+# DEBUT(Attribute) = { IDENTIFIER }
+# DEBUT(Type) = { TYPE_INTEGER, TYPE_REAL, TYPE_STRING }
+# DEBUT(Sizebetweenbracket) = { LEFT_BRACKET, epsilon }
+# DEBUT(InsertStatement) = { INSERT }
+# DEBUT(ValueList) = { INTEGER_NUMBER, REAL_NUMBER, STRING_LITERAL }
+# DEBUT(Valuesuite) = { COMMA, epsilon }
+# DEBUT(Value) = { INTEGER_NUMBER, REAL_NUMBER, STRING_LITERAL }
+# DEBUT(SelectStatement) = { SELECT }
+# DEBUT(SelectList) = { NEDJMA, IDENTIFIER }
+# DEBUT(Idsuite) = { COMMA, epsilon }
+# DEBUT(WhereWord) = { WHERE, epsilon }
+# DEBUT(Condition) = { IDENTIFIER }
+# DEBUT(Comparison) = { EQUALS, DIFFERENT, LESS_THAT, GREATER_THAN, LESS_THAN_EQUAL, GREATER_THAN_EQUAL }
+
+# 2.2. SUIVANT
+
+# SUIVANT(Program) = { $ }
+# SUIVANT(Declarations) = { INSERT, SELECT, FIN }
+# SUIVANT(Instructions) = { FIN }
+# SUIVANT(CreateStatement) = { CREATE, INSERT, SELECT, FIN }
+# SUIVANT(AttributeList) = { RIGHT_PARENTEZ }
+# SUIVANT(Attributesuite) = { RIGHT_PARENTEZ }
+# SUIVANT(Attribute) = { COMMA, RIGHT_PARENTEZ }
+# SUIVANT(Type) = { COMMA, RIGHT_PARENTEZ }
+# SUIVANT(Sizebetweenbracket) = { COMMA, RIGHT_PARENTEZ }
+# SUIVANT(InsertStatement) = { INSERT, SELECT, FIN }
+# SUIVANT(ValueList) = { RIGHT_PARENTEZ }
+# SUIVANT(Valuesuite) = { RIGHT_PARENTEZ }
+# SUIVANT(Value) = { COMMA, RIGHT_PARENTEZ }
+# SUIVANT(SelectStatement) = { INSERT, SELECT, FIN }
+# SUIVANT(SelectList) = { FROM }
+# SUIVANT(Idsuite) = { FROM }
+# SUIVANT(WhereWord) = { SEMICOLON }
+# SUIVANT(Condition) = { SEMICOLON }
+# SUIVANT(Comparison) = {INTEGER_NUMBER, REAL_NUMBER, STRING_LITERAL}
+
+#3) la table d'analyse preductive:
+#    /////////////////////////////////////////////////////////////////////////////////////////////////////
+# ==============================================================
+# STRUCTSQL - TABLE D'ANALYSE PREDICTIVE LL(1)
+# ==============================================================
+
+# Non-terminal          | Terminal (Lookahead) | Production
+# --------------------------------------------------------------
+
+# Program
+#                       | PROGRAMME            | Program -> PROGRAMME IDENTIFIER SEMICOLON Declarations Instructions FIN
+
+# Declarations
+#                       | CREATE               | Declarations -> CreateStatement Declarations
+#                       | INSERT               | Declarations -> epsilon
+#                       | SELECT               | Declarations -> epsilon
+#                       | FIN                  | Declarations -> epsilon
+
+# Instructions
+#                       | INSERT               | Instructions -> InsertStatement Instructions
+#                       | SELECT               | Instructions -> SelectStatement Instructions
+#                       | FIN                  | Instructions -> epsilon
+
+# CreateStatement
+#                       | CREATE               | CreateStatement -> CREATE TABLE IDENTIFIER LEFT_PARENTEZ AttributeList RIGHT_PARENTEZ SEMICOLON
+
+# AttributeList
+#                       | IDENTIFIER           | AttributeList -> Attribute Attributesuite
+
+# Attributesuite
+#                       | COMMA                | Attributesuite -> COMMA Attribute Attributesuite
+#                       | RIGHT_PARENTEZ       | Attributesuite -> epsilon
+
+# Attribute
+#                       | IDENTIFIER           | Attribute -> IDENTIFIER Type
+
+# Type
+#                       | TYPE_INTEGER         | Type -> TYPE_INTEGER
+#                       | TYPE_REAL            | Type -> TYPE_REAL
+#                       | TYPE_STRING          | Type -> TYPE_STRING Sizebetweenbracket
+
+# Sizebetweenbracket
+#                       | LEFT_BRACKET         | Sizebetweenbracket -> LEFT_BRACKET INTEGER_NUMBER RIGHT_BRACKET
+#                       | COMMA                | Sizebetweenbracket -> epsilon
+#                       | RIGHT_PARENTEZ       | Sizebetweenbracket -> epsilon
+
+# InsertStatement
+#                       | INSERT               | InsertStatement -> INSERT INTO IDENTIFIER VALUES LEFT_PARENTEZ ValueList RIGHT_PARENTEZ SEMICOLON
+
+# ValueList
+#                       | INTEGER_NUMBER       | ValueList -> Value Valuesuite
+#                       | REAL_NUMBER          | ValueList -> Value Valuesuite
+#                       | STRING_LITERAL       | ValueList -> Value Valuesuite
+
+# Valuesuite
+#                       | COMMA                | Valuesuite -> COMMA Value Valuesuite
+#                       | RIGHT_PARENTEZ       | Valuesuite -> epsilon
+
+# Value
+#                       | INTEGER_NUMBER       | Value -> INTEGER_NUMBER
+#                       | REAL_NUMBER          | Value -> REAL_NUMBER
+#                       | STRING_LITERAL       | Value -> STRING_LITERAL
+
+# SelectStatement
+#                       | SELECT               | SelectStatement -> SELECT SelectList FROM IDENTIFIER WhereWord SEMICOLON
+
+# SelectList
+#                       | NEDJMA               | SelectList -> NEDJMA
+#                       | IDENTIFIER           | SelectList -> IDENTIFIER Idsuite
+
+# Idsuite
+#                       | COMMA                | Idsuite -> COMMA IDENTIFIER Idsuite
+#                       | FROM                 | Idsuite -> epsilon
+
+# WhereWord
+#                       | WHERE                | WhereWord -> WHERE Condition
+#                       | SEMICOLON            | WhereWord -> epsilon
+
+# Condition
+#                       | IDENTIFIER           | Condition -> IDENTIFIER Comparison Value
+
+# Comparison
+#                       | EQUALS               | Comparison -> EQUALS
+#                       | DIFFERENT            | Comparison -> DIFFERENT
+#                       | LESS_THAN            | Comparison -> LESS_THAN
+#                       | GREATER_THAN         | Comparison -> GREATER_THAN
+#                       | LESS_THAN_EQUAL      | Comparison -> LESS_THAN_EQUAL
+#                       | GREATER_THAN_EQUAL   | Comparison -> GREATER_THAN_EQUAL
