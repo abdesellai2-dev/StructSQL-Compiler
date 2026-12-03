@@ -165,7 +165,3 @@ class Parser:
         error = compilererror("SYNTAX", line, column, message)
         self.reporter.add(error)
 
-
-
-        
-    
