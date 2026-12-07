@@ -1,268 +1,304 @@
 
-from compiler.semantic.symbol_table import SymbolTable
 from compiler.errors.errors import compilererror, errorreporter
-
-from compiler.parser.ast_nodes import (
-    TOKEN_TO_TYPE,
-    CreateStatement,
-    InsertStatement,
-    SelectStatement
-)
 
 
 class SemanticAnalyzer:
-
-    def __init__(self, program):
-        self.program = program
-        self.symbols = SymbolTable()
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.symbol_table = {}
         self.reporter = errorreporter()
 
-    def add_error(self, line, column, message):
+    def add_error(self, token, message):
         error = compilererror(
             "SEMANTIC",
-            line,
-            column,
+            token.line,
+            token.column,
             message
         )
-
         self.reporter.add(error)
 
-    def analyze(self):
+    def get_value_type(self, token):
+        if token.type == "INTEGER_NUMBER":
+            return "INTEGER"
 
-        for statement in self.program.statements:
+        elif token.type == "REAL_NUMBER":
+            return "REAL"
 
-            if isinstance(statement, CreateStatement): #fonction intégre sur python pour voir si il a une instance de cette classe
-                self.check_create(statement)
+        elif token.type == "STRING_LITERAL":
+            return "STRING"
 
-            elif isinstance(statement, InsertStatement):
-                self.check_insert(statement)
+        return "UNKNOWN"
 
-            elif isinstance(statement, SelectStatement):
-                self.check_select(statement)
+    def add_table(self, table_name, columns):
+        self.symbol_table[table_name] = columns
 
-        return not self.reporter.has_errors()
+    def check_create(self, table_name, columns, token):
+        if table_name in self.symbol_table:
+            self.add_error(token, f"Table '{table_name}' already exists")
+            return False
 
-    # CREATE
-    def check_create(self, statement):
-
-        table_name = statement.table_token.value
-
-        # Vérifier si la table existe deja
-        if self.symbols.table_exists(table_name):
-            token = statement.table_token
-
-            self.add_error(
-                token.line,
-                token.column,
-                f"Table '{table_name}' already exists"
-            )
-
-            return
-        #sinon (table n'existe pas)
-        attributes = []
         column_names = []
 
-        for attribute in statement.attributes:
-
-            column_name = attribute.name_token.value
-
-            # Vérifier les colonnes dupliques
-            if column_name in column_names:
-
-                token = attribute.name_token
-
+        for column in columns:
+            if column["name"] in column_names:
                 self.add_error(
-                    token.line,
-                    token.column,
-                    f"Column '{column_name}' already exists in table '{table_name}'"
+                    token,
+                    f"Column '{column['name']}' is declared more than once"
                 )
+                return False
 
-                continue
+            column_names.append(column["name"])
 
-            column_names.append(column_name)
+            if column["type"] == "STRING" and column["size"] <= 0:
+                self.add_error(
+                    token,
+                    f"Invalid size for column '{column['name']}'"
+                )
+                return False
 
-            attributes.append({
-                "name": column_name,
-                "type": attribute.type,
-                "size": attribute.size
-            })
+        self.add_table(table_name, columns)
+        return True
 
-        # Ajouter la table a la SymbolTable
-        self.symbols.Ajout_table(table_name, attributes)
+    def analyze_create(self, i):
+        table_name = self.tokens[i + 2].value
+        token = self.tokens[i + 2]
 
-    # INSERT
-    def check_insert(self, statement):
+        columns = []
+        j = i + 4
 
-        table_name = statement.table_token.value
+        while self.tokens[j].type != "RIGHT_PARENTEZ":
 
-        # Vérifier si la table existe
-        if not self.symbols.table_exists(table_name):
+            column_name = self.tokens[j].value
+            column_type = self.tokens[j + 1].type
 
-            token = statement.table_token
+            if column_type == "TYPE_INTEGER":
+                column = {
+                    "name": column_name,
+                    "type": "INTEGER",
+                    "size": None
+                }
+                j += 2
 
+            elif column_type == "TYPE_REAL":
+                column = {
+                    "name": column_name,
+                    "type": "REAL",
+                    "size": None
+                }
+                j += 2
+
+            elif column_type == "TYPE_STRING":
+                size = int(self.tokens[j + 3].value)
+
+                column = {
+                    "name": column_name,
+                    "type": "STRING",
+                    "size": size
+                }
+                j += 5
+
+            columns.append(column)
+
+            if self.tokens[j].type == "COMMA":
+                j += 1
+
+        self.check_create(table_name, columns, token)
+
+        while self.tokens[j].type != "SEMICOLON":
+            j += 1
+
+        return j + 1
+
+    def check_insert(self, table_name, values, token):
+        if table_name not in self.symbol_table:
             self.add_error(
-                token.line,
-                token.column,
+                token,
                 f"Table '{table_name}' does not exist"
             )
+            return False
 
-            return
+        columns = self.symbol_table[table_name]
 
-        attributes = self.symbols.get_table(table_name)
-        values = statement.value_tokens
-
-        # Vérifier le nombre de valeurs
-        if len(values) != len(attributes):
-
-         token = statement.table_token
-
-         self.add_error(
-             token.line,
-             token.column,
-             f"Expected {len(attributes)} values but got {len(values)}"
-         )
-
-         return
-
-        # Vérifier chaque valeur
-        for i in range(min(len(values), len(attributes))):
-
-            value_token = values[i]
-            attribute = attributes[i]
-
-            expected_type = attribute["type"]
-            actual_type = TOKEN_TO_TYPE[value_token.type]
-
-            # Vérifier la compatibilité des types
-            compatible = (
-                actual_type == expected_type
-                or (
-                    expected_type == "REAL"
-                    and actual_type == "INTEGER"
-                )
+        if len(values) != len(columns):
+            self.add_error(
+                token,
+                f"Expected {len(columns)} values but got {len(values)}"
             )
+            return False
 
-            if not compatible:
+        valid = True
 
+        for i in range(len(values)):
+            value_type = self.get_value_type(values[i])
+            column = columns[i]
+
+            if value_type != column["type"]:
                 self.add_error(
-                    value_token.line,
-                    value_token.column,
-                    f"Type mismatch for column '{attribute['name']}': expected {expected_type}, got {actual_type}"
+                    values[i],
+                    f"Type mismatch for column '{column['name']}': "
+                    f"expected {column['type']} but got {value_type}"
                 )
+                valid = False
 
-                continue
-
-            # Vérifier la longueur des chaines
-            if (
-                expected_type == "STRING"
-                and attribute["size"] is not None
-            ):
-
-                value = value_token.value.strip("'’‘")
-
-                if len(value) > attribute["size"]:
-
+            elif column["type"] == "STRING":
+                if len(values[i].value) > column["size"]:
                     self.add_error(
-                        value_token.line,
-                        value_token.column,
-                        f"String too long for column '{attribute['name']}': maximum {attribute['size']} characters"
+                        values[i],
+                        f"Value exceeds size of column '{column['name']}'"
                     )
+                    valid = False
 
-    # SELECT
+        return valid
 
-    def check_select(self, statement):
+    def analyze_insert(self, i):
+        table_name = self.tokens[i + 2].value
+        token = self.tokens[i + 2]
 
-        table_name = statement.table_token.value
+        values = []
+        j = i + 5
 
-        # Vérifier si la table existe
-        if not self.symbols.table_exists(table_name):
+        while self.tokens[j].type != "RIGHT_PARENTEZ":
+            if self.tokens[j].type != "COMMA":
+                values.append(self.tokens[j])
+            j += 1
 
-            token = statement.table_token
+        self.check_insert(table_name, values, token)
 
+        while self.tokens[j].type != "SEMICOLON":
+            j += 1
+
+        return j + 1
+
+    def check_select(self, table_name, selected_columns, token):
+        if table_name not in self.symbol_table:
             self.add_error(
-                token.line,
-                token.column,
+                token,
                 f"Table '{table_name}' does not exist"
             )
+            return False
 
-            return
+        columns = self.symbol_table[table_name]
+        column_names = [column["name"] for column in columns]
 
-        # Vérifier les colonnes du SELECT
-        if not statement.star:
+        if selected_columns[0].type == "NEDJMA":
+            return True
 
-            for column_token in statement.column_tokens:
+        valid = True
 
-                column_name = column_token.value
+        for selected_column in selected_columns:
+            if selected_column.value not in column_names:
+                self.add_error(
+                    selected_column,
+                    f"Column '{selected_column.value}' does not exist "
+                    f"in table '{table_name}'"
+                )
+                valid = False
 
-                if not self.symbols.column_exists(
+        return valid
+
+    def check_where(self, table_name, column_token, operator_token, value_token):
+        if table_name not in self.symbol_table:
+            return False
+
+        columns = self.symbol_table[table_name]
+
+        column = None
+
+        for current_column in columns:
+            if current_column["name"] == column_token.value:
+                column = current_column
+                break
+
+        if column is None:
+            self.add_error(
+                column_token,
+                f"Column '{column_token.value}' does not exist "
+                f"in table '{table_name}'"
+            )
+            return False
+
+        value_type = self.get_value_type(value_token)
+
+        if value_type != column["type"]:
+            self.add_error(
+                value_token,
+                f"Type mismatch in WHERE condition: "
+                f"expected {column['type']} but got {value_type}"
+            )
+            return False
+
+        if column["type"] == "STRING":
+            if operator_token.type not in ("EQUALS", "DIFFERENT"):
+                self.add_error(
+                    operator_token,
+                    "Invalid operator for STRING column"
+                )
+                return False
+
+        if column["type"] == "STRING":
+            if len(value_token.value) > column["size"]:
+                self.add_error(
+                    value_token,
+                    f"Value exceeds size of column '{column['name']}'"
+                )
+                return False
+
+        return True
+
+    def analyze_select(self, i):
+        selected_columns = []
+        j = i + 1
+
+        while self.tokens[j].value != "FROM":
+            if self.tokens[j].type != "COMMA":
+                selected_columns.append(self.tokens[j])
+            j += 1
+
+        table_token = self.tokens[j + 1]
+        table_name = table_token.value
+
+        self.check_select(table_name, selected_columns, table_token)
+
+        j += 2
+
+        if self.tokens[j].type == "WHERE":
+            column_token = self.tokens[j + 1]
+            operator_token = self.tokens[j + 2]
+            value_token = self.tokens[j + 3]
+
+            if table_name in self.symbol_table:
+                self.check_where(
                     table_name,
-                    column_name
-                ):
-
-                    self.add_error(
-                        column_token.line,
-                        column_token.column,
-                        f"Column '{column_name}' does not exist in table '{table_name}'"
-                    )
-
-        # Vérifier WHERE
-        if statement.condition is not None:
-
-            condition = statement.condition
-
-            column_name = condition.column_token.value
-
-            column = self.symbols.get_column(
-                table_name,
-                column_name
-            )
-
-            # Vérifier si la colonne du WHERE existe
-            if column is None:
-
-                token = condition.column_token
-
-                self.add_error(
-                    token.line,
-                    token.column,
-                    f"Column '{column_name}' does not exist in table '{table_name}'"
+                    column_token,
+                    operator_token,
+                    value_token
                 )
 
-                return
+            j += 4
 
-            # Vérifier la compatibilité des types
-            value_token = condition.value_token
+        while self.tokens[j].type != "SEMICOLON":
+            j += 1
 
-            expected_type = column["type"]
-            actual_type = TOKEN_TO_TYPE[value_token.type]
+        return j + 1
 
-            numeric = ("INTEGER", "REAL")
+    def semantic_analysis(self):
+        self.symbol_table = {}
+        self.reporter = errorreporter()
 
-            compatible = (
-                (expected_type in numeric)
-                == (actual_type in numeric)
-            )
+        i = 0
 
-            if not compatible:
+        while self.tokens[i].type != "EOF":
 
-                self.add_error(
-                    value_token.line,
-                    value_token.column,
-                    f"Type mismatch in WHERE: column '{column_name}' is {expected_type}, but value is {actual_type}"
-                )
+            if self.tokens[i].type == "CREATE":
+                i = self.analyze_create(i)
 
-            # Les chaines acceptent seulement = et !=
-            operator = condition.operator_token.type
+            elif self.tokens[i].type == "INSERT":
+                i = self.analyze_insert(i)
 
-            if (
-                expected_type == "STRING"
-                and operator not in ("EQUALS", "DIFFERENT")
-            ):
+            elif self.tokens[i].type == "SELECT":
+                i = self.analyze_select(i)
 
-                token = condition.operator_token
+            else:
+                i += 1
 
-                self.add_error(
-                    token.line,
-                    token.column,
-                    "STRING columns only support = and != operators"
-                )
+        return self.reporter.table_of_errors

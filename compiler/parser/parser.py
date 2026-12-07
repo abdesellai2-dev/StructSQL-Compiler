@@ -164,4 +164,3 @@ class Parser:
     def add_error(self, line, column, message):#exactement comme la fonctions add_error sur lexer
         error = compilererror("SYNTAX", line, column, message)
         self.reporter.add(error)
-
