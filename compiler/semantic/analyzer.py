@@ -8,13 +8,8 @@ class SemanticAnalyzer:
         self.symbol_table = {}
         self.reporter = errorreporter()
 
-    def add_error(self, token, message):
-        error = compilererror(
-            "SEMANTIC",
-            token.line,
-            token.column,
-            message
-        )
+    def add_error(self, line, column, message):
+        error = compilererror("SEMANTIC", line, column, message)
         self.reporter.add(error)
 
     def get_value_type(self, token):
@@ -34,26 +29,23 @@ class SemanticAnalyzer:
 
     def check_create(self, table_name, columns, token):
         if table_name in self.symbol_table:
-            self.add_error(token, f"Table '{table_name}' already exists")
+            self.add_error(token.line, token.column,
+                           f"Table '{table_name}' already exists")
             return False
 
         column_names = []
 
         for column in columns:
             if column["name"] in column_names:
-                self.add_error(
-                    token,
-                    f"Column '{column['name']}' is declared more than once"
-                )
+                self.add_error(token.line, token.column,
+                               f"Column '{column['name']}' is declared more than once")
                 return False
 
             column_names.append(column["name"])
 
             if column["type"] == "STRING" and column["size"] <= 0:
-                self.add_error(
-                    token,
-                    f"Invalid size for column '{column['name']}'"
-                )
+                self.add_error(token.line, token.column,
+                               f"Invalid size for column '{column['name']}'")
                 return False
 
         self.add_table(table_name, columns)
@@ -111,19 +103,15 @@ class SemanticAnalyzer:
 
     def check_insert(self, table_name, values, token):
         if table_name not in self.symbol_table:
-            self.add_error(
-                token,
-                f"Table '{table_name}' does not exist"
-            )
+            self.add_error(token.line, token.column,
+                           f"Table '{table_name}' does not exist")
             return False
 
         columns = self.symbol_table[table_name]
 
         if len(values) != len(columns):
-            self.add_error(
-                token,
-                f"Expected {len(columns)} values but got {len(values)}"
-            )
+            self.add_error(token.line, token.column,
+                           f"Expected {len(columns)} values but got {len(values)}")
             return False
 
         valid = True
@@ -134,7 +122,8 @@ class SemanticAnalyzer:
 
             if value_type != column["type"]:
                 self.add_error(
-                    values[i],
+                    values[i].line,
+                    values[i].column,
                     f"Type mismatch for column '{column['name']}': "
                     f"expected {column['type']} but got {value_type}"
                 )
@@ -143,7 +132,8 @@ class SemanticAnalyzer:
             elif column["type"] == "STRING":
                 if len(values[i].value) > column["size"]:
                     self.add_error(
-                        values[i],
+                        values[i].line,
+                        values[i].column,
                         f"Value exceeds size of column '{column['name']}'"
                     )
                     valid = False
@@ -171,10 +161,8 @@ class SemanticAnalyzer:
 
     def check_select(self, table_name, selected_columns, token):
         if table_name not in self.symbol_table:
-            self.add_error(
-                token,
-                f"Table '{table_name}' does not exist"
-            )
+            self.add_error(token.line, token.column,
+                           f"Table '{table_name}' does not exist")
             return False
 
         columns = self.symbol_table[table_name]
@@ -188,7 +176,8 @@ class SemanticAnalyzer:
         for selected_column in selected_columns:
             if selected_column.value not in column_names:
                 self.add_error(
-                    selected_column,
+                    selected_column.line,
+                    selected_column.column,
                     f"Column '{selected_column.value}' does not exist "
                     f"in table '{table_name}'"
                 )
@@ -211,7 +200,8 @@ class SemanticAnalyzer:
 
         if column is None:
             self.add_error(
-                column_token,
+                column_token.line,
+                column_token.column,
                 f"Column '{column_token.value}' does not exist "
                 f"in table '{table_name}'"
             )
@@ -221,7 +211,8 @@ class SemanticAnalyzer:
 
         if value_type != column["type"]:
             self.add_error(
-                value_token,
+                value_token.line,
+                value_token.column,
                 f"Type mismatch in WHERE condition: "
                 f"expected {column['type']} but got {value_type}"
             )
@@ -230,7 +221,8 @@ class SemanticAnalyzer:
         if column["type"] == "STRING":
             if operator_token.type not in ("EQUALS", "DIFFERENT"):
                 self.add_error(
-                    operator_token,
+                    operator_token.line,
+                    operator_token.column,
                     "Invalid operator for STRING column"
                 )
                 return False
@@ -238,7 +230,8 @@ class SemanticAnalyzer:
         if column["type"] == "STRING":
             if len(value_token.value) > column["size"]:
                 self.add_error(
-                    value_token,
+                    value_token.line,
+                    value_token.column,
                     f"Value exceeds size of column '{column['name']}'"
                 )
                 return False
