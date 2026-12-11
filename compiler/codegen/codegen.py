@@ -3,11 +3,13 @@ class CodeGenerator:
         self.tokens = tokens
         self.position = 0
         self.tables = {}
+        self.code = []                      # lignes du programme genere
 
     def current(self):
         return self.tokens[self.position]
 
-    def execute(self):
+    def generate(self):
+        self.code = ["# Programme genere par le compilateur StructSQL : " + self.tokens[1].value, ""]
         while self.current().type != "EOF":
             if self.current().type == "CREATE":
                 self.create_table()
@@ -17,6 +19,7 @@ class CodeGenerator:
                 self.select_from()
             else:
                 self.position += 1
+        return "\n".join(self.code)
 
     def create_table(self):
         table_name = self.tokens[self.position + 2].value
@@ -39,8 +42,9 @@ class CodeGenerator:
         self.position += 2  # ) ;
         self.tables[table_name] = columns
 
-        f = open(table_name + ".dat", "w")
-        f.close()
+        self.code.append("# CREATE TABLE " + table_name)
+        self.code.append('open("' + table_name + '.dat", "w").close()')
+        self.code.append("")
 
     def insert_into(self):
         table_name = self.tokens[self.position + 2].value
@@ -54,9 +58,15 @@ class CodeGenerator:
 
         self.position += 2  # ) ;
 
-        f = open(table_name + ".dat", "a")
-        f.write(",".join(values) + "\n")
-        f.close()
+        columns = self.tables[table_name]
+        for i in range(len(values)):
+            if columns[i]["type"] == "TYPE_REAL":
+                values[i] = str(float(values[i]))        # 16 -> 16.0
+
+        self.code.append("# INSERT INTO " + table_name)
+        self.code.append('with open("' + table_name + '.dat", "a") as f:')
+        self.code.append("    f.write(" + repr(" ".join(values) + "\n") + ")")
+        self.code.append("")
 
     def select_from(self):
         selected_columns = []
@@ -83,50 +93,44 @@ class CodeGenerator:
 
         columns = self.tables[table_name]
         if selected_columns == ["*"]:
-            indexes = list(range(len(columns)))
-        else:
-            indexes = []
-            for name in selected_columns:
-                for i in range(len(columns)):
-                    if columns[i]["name"] == name:
-                        indexes.append(i)
+            selected_columns = [column["name"] for column in columns]
 
-        f = open(table_name + ".dat", "r")
-        for line in f:
-            row = line.strip().split(",")
+        indexes = []
+        for name in selected_columns:
+            for i in range(len(columns)):
+                if columns[i]["name"] == name:
+                    indexes.append(i)
 
-            if condition is not None:
-                column_name, operator, value = condition
-                column_index = 0
-                column_type = ""
+        self.code.append("# SELECT " + ", ".join(selected_columns) + " FROM " + table_name)
+        self.code.append("print(" + repr(" ".join(selected_columns)) + ")")
+        self.code.append('with open("' + table_name + '.dat") as f:')
+        self.code.append("    for line in f:")
+        self.code.append("        v = line.split()")
 
-                for i in range(len(columns)):
-                    if columns[i]["name"] == column_name:
-                        column_index = i
-                        column_type = columns[i]["type"]
-                        break
+        indent = "        "
 
-                left = row[column_index]
-                right = value
+        if condition is not None:
+            column_name, operator, value = condition
 
-                if column_type in ("TYPE_INTEGER", "TYPE_REAL"):
-                    left = float(left)
-                    right = float(right)
+            for i in range(len(columns)):
+                if columns[i]["name"] == column_name:
+                    column_index = i
+                    column_type = columns[i]["type"]
 
-                if operator == "=" and left != right:
-                    continue
-                elif operator == "!=" and left == right:
-                    continue
-                elif operator == "<" and not left < right:
-                    continue
-                elif operator == ">" and not left > right:
-                    continue
-                elif operator == "<=" and not left <= right:
-                    continue
-                elif operator == ">=" and not left >= right:
-                    continue
+            if column_type == "TYPE_INTEGER":
+                left = "int(v[" + str(column_index) + "])"
+            elif column_type == "TYPE_REAL":
+                left = "float(v[" + str(column_index) + "])"
+            else:
+                left = "v[" + str(column_index) + "]"
+                value = repr(value)                       # texte entre quotes
 
-            result = [row[i] for i in indexes]
-            print(", ".join(result))
+            if operator == "=":
+                operator = "=="
 
-        f.close()
+            self.code.append("        if " + left + " " + operator + " " + value + ":")
+            indent = "            "
+
+        result = ["v[" + str(i) + "]" for i in indexes]
+        self.code.append(indent + "print(" + ", ".join(result) + ")")
+        self.code.append("")

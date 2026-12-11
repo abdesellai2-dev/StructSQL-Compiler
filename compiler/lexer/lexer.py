@@ -168,7 +168,7 @@ class Lexer:
             case "REAL":
                 return Token("TYPE_REAL",word,start_line,start_column)
 
-            case "String" | "string":
+            case "String" | "string" | "STRING":
                 return Token("TYPE_STRING",word,start_line,start_column)
 
             case "=":
