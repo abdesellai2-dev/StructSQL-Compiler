@@ -40,7 +40,7 @@ print(Fore.BLUE + Style.BRIGHT + "\n[1] LEXER")
 lexer = Lexer(source)
 tokens = lexer.readalltokens()
 
-if lexer.reporter.has_errors():
+if lexer.reporter.has_errors(): #afficher les errors
     print(Fore.RED + "LEXER FAILED")
     print(*lexer.reporter.table_of_errors, sep="\n")
     sys.exit()
@@ -51,10 +51,10 @@ print(Fore.GREEN + "Lexer: SUCCESS")
 # PARSER
 print(Fore.BLUE + Style.BRIGHT + "\n[2] PARSER")
 
-parser = Parser(tokens)
+parser = Parser(tokens) 
 parser.parse()
 
-if parser.reporter.has_errors():
+if parser.reporter.has_errors():#afficher les errors
     print(Fore.RED + "PARSER FAILED")
     print(*parser.reporter.table_of_errors, sep="\n")
     sys.exit()

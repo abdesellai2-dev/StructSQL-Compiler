@@ -9,7 +9,7 @@ class CodeGenerator:
         return self.tokens[self.position]
 
     def generate(self):
-        self.code = ["# Programme genere par le compilateur StructSQL : " + self.tokens[1].value, ""]
+        self.code = ["#Programme: " + self.tokens[1].value, ""]
         while self.current().type != "EOF":
             if self.current().type == "CREATE":
                 self.create_table()
@@ -42,7 +42,7 @@ class CodeGenerator:
         self.position += 2  # ) ;
         self.tables[table_name] = columns
 
-        self.code.append("# CREATE TABLE " + table_name)
+        self.code.append("# CREATE TABLE " + table_name)#commentaire 
         self.code.append('open("' + table_name + '.dat", "w").close()')
         self.code.append("")
 
@@ -61,7 +61,7 @@ class CodeGenerator:
         columns = self.tables[table_name]
         for i in range(len(values)):
             if columns[i]["type"] == "TYPE_REAL":
-                values[i] = str(float(values[i]))        # 16 -> 16.0
+                values[i] = str(float(values[i]))        # 16 -> "16.0"
 
         self.code.append("# INSERT INTO " + table_name)
         self.code.append('with open("' + table_name + '.dat", "a") as f:')
@@ -92,7 +92,7 @@ class CodeGenerator:
         self.position += 1  # ;
 
         columns = self.tables[table_name]
-        if selected_columns == ["*"]:
+        if selected_columns == ["*"]: #toutes les collones
             selected_columns = [column["name"] for column in columns]
 
         indexes = []
@@ -112,12 +112,12 @@ class CodeGenerator:
         if condition is not None:
             column_name, operator, value = condition
 
-            for i in range(len(columns)):
+            for i in range(len(columns)):#on cherche la collone qui est dans la condition
                 if columns[i]["name"] == column_name:
                     column_index = i
                     column_type = columns[i]["type"]
 
-            if column_type == "TYPE_INTEGER":
+            if column_type == "TYPE_INTEGER": #avant operator
                 left = "int(v[" + str(column_index) + "])"
             elif column_type == "TYPE_REAL":
                 left = "float(v[" + str(column_index) + "])"
@@ -131,6 +131,6 @@ class CodeGenerator:
             self.code.append("        if " + left + " " + operator + " " + value + ":")
             indent = "            "
 
-        result = ["v[" + str(i) + "]" for i in indexes]
-        self.code.append(indent + "print(" + ", ".join(result) + ")")
+        result = ["v[" + str(i) + "]" for i in indexes] #v contient touts la lignes et indexes contiet les collones targets c tout
+        self.code.append(indent + "print(" + ", ".join(result) + ")")#resultat final
         self.code.append("")

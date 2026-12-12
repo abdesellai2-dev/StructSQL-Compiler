@@ -1,0 +1,13 @@
+PROGRAMME TESTTABLEEXISTANTE;
+
+CREATE TABLE ETUDIANT (
+    id INTEGER,
+    nom String[20]
+);
+
+CREATE TABLE ETUDIANT (
+    code INTEGER,
+    ville String[20]
+);
+
+FIN

@@ -122,7 +122,7 @@ class Lexer:
         if self.position >= len(self.sourcecode):
             return Token("EOF", "", self.line, self.column)
         if self.sourcecode[self.position] in quotes:
-            return self.readstring()
+            return self.readstring() ##example 'abde'->readstring->abde TOKEN
         word = self.readword()
 
         if(self.sireel(word)):
